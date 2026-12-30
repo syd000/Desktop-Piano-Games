@@ -99,12 +99,12 @@ sparks=[]
 key_rects={}
 active={}
 mode=0
-hovered=None
-selected_game=0
+last_hover=None
+
 selected_song="Jingle Bells"
 selected_difficulty="Easy"
 tiles=None
-free_buttons=[pygame.Rect(235,300,530,105)]
+
 menu_buttons=[
     pygame.Rect(235,270,530,95),
     pygame.Rect(235,385,530,95)
@@ -230,15 +230,37 @@ def selection_menu():
 
     start_rect=pygame.Rect(350,515,300,65)
     hot=start_rect.collidepoint(pygame.mouse.get_pos())
+
     if hot:
         glow(start_rect,CYAN,12)
 
     pygame.draw.rect(screen,(37,52,85),start_rect,border_radius=12)
-    pygame.draw.rect(screen,CYAN, start_rect,2,border_radius=12)
+    pygame.draw.rect(screen,CYAN,start_rect,2,border_radius=12)
     text('START GAME',500,548,WHITE,23,True)
     text('ESC / BACK',500,610,MUTED,13,True)
 
     return song_rects,difficulty_rects,start_rect
+
+def check_hover():
+    global last_hover
+
+    if mode==0:
+        buttons=menu_buttons
+
+    elif mode==3:
+        song_rects,difficulty_rects,start_rect=selection_menu()
+        buttons=song_rects+difficulty_rects+[start_rect]
+
+    else:
+        last_hover=None
+        return
+
+    current=next((i for i,r in enumerate(buttons) if r.collidepoint(pygame.mouse.get_pos())),-1)
+
+    if current!=-1 and current!=last_hover:
+        hover_sound.play()
+
+    last_hover=current
 
 def start_game():
     global mode,tiles
@@ -265,17 +287,7 @@ running=True
 while running:
     now=(pygame.time.get_ticks()-tiles.start)/1000 if tiles else 0
 
-    if mode==0:
-        main_menu()
-    elif mode==1:
-        game1.draw(screen,background,text,glow,labels,keys,keymap,active,key_rects,sparks,draw_sparks)
-    elif mode==2:
-        if not tiles.finished:
-            tiles.update(now)
-
-        tiles.draw(screen,background,text,glow,panel,mix)
-    elif mode==3:
-        song_rects,difficulty_rects,start_rect=selection_menu()
+    check_hover()
 
     for e in pygame.event.get():
         if e.type==pygame.QUIT:
@@ -288,9 +300,12 @@ while running:
                 if choice==0:
                     click_sound.play()
                     mode=1
+                    last_hover=None
+
                 elif choice==1:
                     click_sound.play()
                     mode=3
+                    last_hover=None
 
             elif mode==3:
                 song_rects,difficulty_rects,start_rect=selection_menu()
@@ -307,11 +322,13 @@ while running:
 
                 if start_rect.collidepoint(e.pos):
                     start_game()
+                    last_hover=None
 
         elif e.type==pygame.KEYDOWN and not getattr(e,'repeat',False):
             if e.key==pygame.K_ESCAPE:
                 stop_sounds()
                 sparks.clear()
+                last_hover=None
 
                 if mode==0:
                     running=False
@@ -327,6 +344,8 @@ while running:
                 else:
                     mode=3
 
+                last_hover=None
+
             elif mode==1:
                 k=pygame.key.name(e.key)
 
@@ -338,6 +357,7 @@ while running:
                 if e.key==pygame.K_r:
                     click_sound.play()
                     tiles.reset()
+
                 elif e.key in lanes and not tiles.finished:
                     tiles.hit_lane(e.key,now)
 
@@ -352,6 +372,21 @@ while running:
 
         elif e.type==pygame.WINDOWFOCUSLOST:
             stop_sounds()
+
+    if mode==0:
+        main_menu()
+
+    elif mode==1:
+        game1.draw(screen,background,text,glow,labels,keys,keymap,active,key_rects,sparks,draw_sparks)
+
+    elif mode==2:
+        if not tiles.finished:
+            tiles.update(now)
+
+        tiles.draw(screen,background,text,glow,panel,mix)
+
+    elif mode==3:
+        selection_menu()
 
     pygame.display.flip()
     clock.tick(60)
